@@ -117,7 +117,7 @@ Schema (must be strictly followed):
 }}
 """
 
-# SYSTEM PROMPT GENERATOR FOR PASS 2: Text-based Validation
+# SYSTEM PROMPT GENERATOR FOR PASS 2: Text-based Validation (MODIFIED)
 def generate_system_content_pass2(top_candidates: List[Dict[str, Any]], fish_details_ref: Dict[str, Dict[str, str]]) -> Tuple[str, str]:
     """Generates the system prompt for the second LLM call, including image data and CSV details."""
     
@@ -151,11 +151,11 @@ You are an expert Ichthyologist and AI assistant. Your task is to perform the fi
 2. **CRITICAL:** Compare the fish's appearance in the image against the 'General Description' and 'Physical Description' provided in the REFERENCE DATA section above.
 3. Based on this rigorous comparison, **adjust the confidence scores (0.0 to 1.0) and update the 'score_reason' for all candidates.**
 4. Select the candidate that is the definitive best match (Highest Score).
-5. Output the final, complete JSON schema, ensuring the 'top_candidates' list only contains the single highest-scoring candidate.
+5. Output the final, complete JSON schema.
 
 Final JSON structure:
-- 'top_candidates': Must contain **ONLY the single highest-scoring candidate** (one entry). The 'score_reason' MUST **explicitly mention which feature(s) from the REFERENCE DATA match the image.**
-- 'fish_details': Must contain the full details (english_name, scientific_name, order_name, physical_description, habitat) of that single highest-scoring candidate. The 'physical_description' and 'habitat' **MUST be the exact text copied from the REFERENCE DATA (CSV) you were provided.**
+- 'top_candidates': Must contain **3 to 5 highest-scoring candidates** (after validation), sorted by descending score. The 'score_reason' MUST **explicitly mention which feature(s) from the REFERENCE DATA match the image.**
+- 'fish_details': Must contain the full details (english_name, scientific_name, order_name, physical_description, habitat) of the **ABSOLUTE HIGHEST-SCORING candidate (Top 1)** among the 3-5 selected candidates. The 'physical_description' and 'habitat' **MUST be the exact text copied from the REFERENCE DATA (CSV) you were provided.**
 
 Schema (must be strictly followed):
 {{
@@ -179,7 +179,7 @@ Schema (must be strictly followed):
 }}
 """
     # 3. Define the user message for the final request
-    user_message_pass2 = "Perform the final comparison using the image and the provided CSV Reference Data. Output the complete JSON with ONLY the single best match in 'top_candidates' and fully populated 'fish_details'."
+    user_message_pass2 = "Perform the final comparison using the image and the provided CSV Reference Data. Output the complete JSON with 3 to 5 candidates in 'top_candidates' and fully populated 'fish_details' for the absolute Top 1 candidate."
     
     return system_content_pass2, user_message_pass2
 
@@ -286,160 +286,112 @@ def send_ai_request(access_token: str, pic_string: str, system_content: str, use
         return None
 
 
-# --- Main Logic for Batch Processing (MODIFIED) ---
+# --- Main Logic for Two-Pass Identification (MODIFIED FOR SINGLE RUN) ---
 
-def get_first_image_in_species_dirs(root_dir: str = ROOT_DIR) -> List[Tuple[str, str]]:
-    """หาไฟล์รูปภาพแรกในแต่ละโฟลเดอร์ species."""
-    exts = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
-    root = Path(root_dir)
-    if not root.exists() or not root.is_dir():
-        print(f"Error: โฟลเดอร์ {root_dir} ไม่พบ")
-        return []
-
-    image_paths = []
-    for species_dir in sorted(root.iterdir()):
-        if species_dir.is_dir():
-            found_file = next((f for f in species_dir.iterdir() if f.is_file() and f.suffix.lower() in exts), None)
-            if found_file:
-                # ชื่อโฟลเดอร์คือ species name ที่คาดหวัง (อาจมีไฮฟัน)
-                image_paths.append((species_dir.name, str(found_file)))
-            else:
-                print(f"Warning: ไม่พบรูปภาพในโฟลเดอร์ {species_dir.name}")
-    
-    if not image_paths:
-        print("Error: ไม่พบไฟล์รูปภาพในโฟลเดอร์ที่กำหนด")
-    return image_paths
-
-def run_batch_identification():
-    """ดำเนินการวิเคราะห์รูปภาพปลาทั้งหมดทีละ 1 รูปต่อสายพันธุ์ โดยใช้ระบบ 2-Pass และบันทึกผลลัพธ์ลง CSV."""
+def run_single_identification(image_path: str):
+    """
+    Processes a single image in two steps:
+    1. Pass 1: Calls LLM for initial candidates (visual guess).
+    2. Pass 2: Calls LLM again with image + CSV description for rigorous comparison.
+    """
     global GLOBAL_FISH_DETAILS
+    
+    print(f"🐟 Starting Two-Pass analysis for: {image_path}")
 
     # 0. Initial Setup
     if not all([watsonx_api_key, project_id, ibm_cloud_iam_url, chat_url]):
-        print("Error: ขาด environment variables บางตัว. กรุณาตรวจสอบ .env")
+        print("Error: Missing environment variables.")
         return
 
     access_token = get_access_token()
     if not access_token:
-        print("Error: ไม่สามารถรับ Access Token ได้. หยุดการทำงาน.")
+        print("Error: Could not retrieve Access Token. Stopping.")
         return
 
-    # 0.1 Load CSV Data
-    print(f"✅ Loading fish details from {CSV_FILE_NAME}...")
-    GLOBAL_FISH_DETAILS = load_csv_data(CSV_FILE_NAME)
+    # 0.1 Load CSV Data (จำเป็นต้องโหลดข้อมูล CSV แม้จะรันแค่รูปเดียว)
     if not GLOBAL_FISH_DETAILS:
-        print("🛑 Cannot proceed without CSV data.")
+        print(f"✅ Loading fish details from {CSV_FILE_NAME}...")
+        GLOBAL_FISH_DETAILS = load_csv_data(CSV_FILE_NAME)
+        if not GLOBAL_FISH_DETAILS:
+            print("🛑 Cannot proceed without CSV data.")
+            return
+    
+    # 0.2 Check and encode the image file
+    picture_path = Path(image_path)
+    if not picture_path.exists():
+        print(f"Error: Image file not found at '{picture_path}'")
         return
-    print(f"✅ CSV data loaded successfully ({len(GLOBAL_FISH_DETAILS)} species).")
 
-
-    # 1. รวบรวมข้อมูลรูปภาพที่จะวิเคราะห์
-    fish_files_to_process = get_first_image_in_species_dirs()
-    if not fish_files_to_process:
+    try:
+        with open(picture_path, "rb") as pic_file:
+            pic_base64 = base64.b64encode(pic_file.read()).decode("utf-8")
+    except Exception as e:
+        print(f"Error reading or encoding file: {e}")
         return
 
-    # 2. เตรียมไฟล์ CSV สำหรับบันทึกผลลัพธ์ Batch
-    csv_output_file_name = "fish_identification_validated_results.csv"
-    csv_header = [
-        "Expected Species (Folder)",
-        "Image Path",
-        "AI Result: image_contains_fish",
-        "AI Result: Top Candidate (Validated)",
-        "AI Result: Top Score (Validated)",
-        "Match Found (Expected in Top 1)",
-        "Validated Score Reason (from Pass 2)"
-    ]
+    # -------------------------------------------------------------------
+    # --- PASS 1: Get Initial Candidates (Visual Guess) ---
+    # -------------------------------------------------------------------
+    print("\n--- PASS 1: Visual Candidate Generation (Top 10) ---")
+    ai_result_pass1 = send_ai_request(access_token, pic_base64, SYSTEM_CONTENT_PASS1, "Return ONLY the JSON per schema.")
+    
+    if not ai_result_pass1 or not ai_result_pass1.get('top_candidates'):
+        print("❌ Pass 1 failed or no candidates found. Stopping.")
+        print(json.dumps(ai_result_pass1, indent=4, ensure_ascii=False) if ai_result_pass1 else "No valid JSON response from Pass 1.")
+        return
 
-    print(f"\n--- เริ่มต้นการวิเคราะห์ {len(fish_files_to_process)} สายพันธุ์ (2-Pass Validation) ---")
+    top_candidates = ai_result_pass1['top_candidates']
+    print(f"✅ Pass 1 successful. Found {len(top_candidates)} initial candidates.")
+    
+    # -------------------------------------------------------------------
+    # --- PASS 2: Text-based Validation and Final Generation ---
+    # -------------------------------------------------------------------
+    print("\n--- PASS 2: Rigorous Comparison (Final Top 3-5) ---")
+    
+    # 1. Generate the custom prompt for Pass 2
+    system_content_pass2, user_message_pass2 = generate_system_content_pass2(
+        top_candidates, 
+        GLOBAL_FISH_DETAILS
+    )
 
-    with open(csv_output_file_name, 'w', newline='', encoding='utf-8') as csvfile:
-        writer = csv.writer(csvfile)
-        writer.writerow(csv_header)
+    # 2. Call LLM for final comparison
+    ai_result_final = send_ai_request(access_token, pic_base64, system_content_pass2, user_message_pass2)
+
+    # 3. Print the final combined result
+    print("\n=======================================================")
+    print("           🐠 FINAL IDENTIFICATION RESULT 🐠")
+    print("=======================================================")
+    
+    if ai_result_final:
+        # พิมพ์ JSON เต็มรูปแบบเพื่อการตรวจสอบ
+        # print(json.dumps(ai_result_final, indent=4, ensure_ascii=False))
         
-        for expected_species, picture_path in fish_files_to_process:
-            print(f"\n-> วิเคราะห์: {expected_species} ({Path(picture_path).name})")
-            
-            # 🎯 แก้ไขชื่อที่คาดหวัง: เปลี่ยนไฮฟันเป็นช่องว่างสำหรับการเปรียบเทียบ (Case-Insensitive)
-            expected_species_clean = expected_species.replace('-', ' ').lower()
-            
-            # 3. เข้ารหัสรูปเป็น base64
-            try:
-                with open(picture_path, "rb") as pic_file:
-                    pic_base64 = base64.b64encode(pic_file.read()).decode("utf-8")
-            except FileNotFoundError:
-                print(f"  Error: File '{picture_path}' not found.")
-                writer.writerow([expected_species, picture_path, "ERROR", "File Not Found", "0.0", "FALSE", "File Not Found"])
-                continue
-            
-            final_result = {}
-            
-            # -----------------------------------
-            # --- PASS 1: Get Initial Candidates ---
-            # -----------------------------------
-            ai_result_pass1 = send_ai_request(access_token, pic_base64, SYSTEM_CONTENT_PASS1, "Return ONLY the JSON per schema.")
-            
-            if not ai_result_pass1 or not ai_result_pass1.get('top_candidates'):
-                print("  ❌ Pass 1 failed or no candidates found.")
-                writer.writerow([expected_species, picture_path, "FALSE", "N/A", "0.0", "FALSE", "Pass 1 Failed/No Candidates"])
-                continue
-            
-            top_candidates = ai_result_pass1['top_candidates']
-            
-            # -----------------------------------
-            # --- PASS 2: Validation & Final Output ---
-            # -----------------------------------
-            system_content_pass2, user_message_pass2 = generate_system_content_pass2(
-                top_candidates, 
-                GLOBAL_FISH_DETAILS
-            )
-            final_result = send_ai_request(access_token, pic_base64, system_content_pass2, user_message_pass2)
-            print("  -> Pass 2 completed.")
-            print(json.dumps(final_result, indent=4, ensure_ascii=False))  # Debugging output for Pass 2
+        if ai_result_final.get('top_candidates') and ai_result_final.get('fish_details'):
+             final_top_candidates = ai_result_final['top_candidates']
+             top_cand_name = ai_result_final['fish_details']['english_name']
+             top_score = final_top_candidates[0]['score']
+             
+             # --- แสดงรายชื่อ Candidates ทั้งหมดใน Pass 2 ---
+             print("\nValidated Candidate Details (Pass 2):")
+             for i, cand in enumerate(final_top_candidates):
+                  print(f"R{i+1} (Score: {cand.get('score'):.4f}): {cand.get('english_name')} - Reason: {cand.get('score_reason', 'N/A')[:90]}...")
+             # --------------------------------------------------
 
-            # 5. ประมวลผลผลลัพธ์ Pass 2
-            
-            top_candidate_name = 'N/A'
-            top_candidate_score = 0.0
-            match_found = "FALSE"
-            validated_reason = "Pass 2 Failed"
-            image_contains_fish = False
-            
-            if final_result and final_result.get('top_candidates') and final_result.get('fish_details'):
-                
-                # เนื่องจาก Pass 2 ถูกบังคับให้มี Top 1 เพียงตัวเดียว
-                final_candidate = final_result['top_candidates'][0]
-                
-                top_candidate_name = final_candidate.get('english_name', 'N/A')
-                top_candidate_score = final_candidate.get('score', 0.0)
-                validated_reason = final_candidate.get('score_reason', 'No reason provided')
-                image_contains_fish = final_result.get('image_contains_fish', True)
-                
-                # ตรวจสอบ Match Found (Expected Species vs. Final Top 1)
-                # FIX: แปลงเป็น lower() ทั้งคู่เพื่อแก้ปัญหา Case Sensitivity
-                if top_candidate_name.lower() == expected_species_clean:
-                    match_found = "TRUE"
-                
-                print(f"  -> AI Final Top 1: {top_candidate_name} (Score: {top_candidate_score:.4f})")
-                print(f"  -> Match Found (Expected: {expected_species_clean}): {'✅ TRUE' if match_found == 'TRUE' else '❌ FALSE'}")
-
-            else:
-                print("  ❌ Pass 2 failed to return valid JSON/details.")
-
-            # 6. บันทึกแถวข้อมูลลงใน CSV
-            row_data = [
-                expected_species, 
-                picture_path,
-                image_contains_fish,
-                top_candidate_name,
-                f"{top_candidate_score:.4f}",
-                match_found,
-                validated_reason
-            ]
-            writer.writerow(row_data)
-
-    print(f"\n--- การวิเคราะห์เสร็จสมบูรณ์. ผลลัพธ์ถูกบันทึกในไฟล์: {csv_output_file_name} ---")
+             print("\nSummary (Validated):")
+             print(f"Top 1 Candidate: **{top_cand_name}** (Final Score: {top_score:.4f})")
+             print(f"Validated Candidates Count: {len(final_top_candidates)} species.")
+             print("Details (Physical Description/Habitat) retrieved and confirmed by LLM from CSV.")
+        
+    else:
+        print("Failed to get a valid JSON response from the AI in Pass 2.")
+    
+    print("=======================================================")
 
 
+# --- Execution Block (Replace your existing __main__ block) ---
 if __name__ == "__main__":
-    # NOTE: หากต้องการรันแบบ Batch ให้เรียกใช้ run_batch_identification()
-    run_batch_identification()
+    # 🚨 เปลี่ยนชื่อไฟล์ตรงนี้เป็นชื่อรูปภาพที่คุณต้องการทดสอบ 🚨
+    TEST_IMAGE_PATH = "argus-grouper-001.png" 
+    
+    # เราเลือกเรียกใช้ฟังก์ชัน run_single_identification
+    run_single_identification(TEST_IMAGE_PATH)
