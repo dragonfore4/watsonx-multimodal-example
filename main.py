@@ -49,6 +49,99 @@ ALLOWED_FISH_SPECIES = [
     "Indian mackerel", "Trumpetfish", "Ornate ghost pipefish"
 ]
 
+FISH_BASE_DESCRIPTION = """
+Argus grouper	Large, robust body, reddish-brown to golden, covered in numerous iridescent blue spots with darker borders.
+Bigeye snapper	Pinkish-red body, large eyes, forked tail, deep body with a steep head profile.
+Bigeye trevally	Silvery body, compressed and deep, with very large eyes; often exhibits a yellow pectoral fin.
+Black-sided hawkfish	Small, elongated body; white or pale grey with a broad black lateral stripe; often perches on corals.
+Blackfin barracuda	Long, slender, silvery body with small dark bars on the side; blackish tips on second dorsal and anal fins.
+Blackspotted puffer	Oval body, covered in prominent black spots; capable of inflation; lacks scales.
+Blacktip reef shark	Pale grey body, recognizable by conspicuous black tips on all fins, especially the first dorsal fin.
+Blue ring angelfish	Blue body with thin dark vertical lines; juveniles have a unique, striking blue and white ring pattern.
+Blue triggerfish	Deep, oval body; scales form plates; predominantly electric blue to purple coloration.
+Blueface angelfish	Large, oval body; blue coloration with a distinctive blue-edged black mask across the eyes.
+Bluefin trevally	Silvery body with dark spots; compressed, angular head; characterized by electric blue fins.
+Bluespotted ribbontail ray	Flat, disc-shaped body (ray); brownish to yellow, covered in bright blue spots; has a short, thick tail.
+Bowmouth guitarfish	Large, shark-like ray with a flattened head and a broad, arched 'bow' mouth; thick body.
+Brownbanded bamboo shark	Slender body, pale brown to yellowish, with prominent dark brown or black bands when young.
+Checkerboard wrasse	Elongated body; green or brown with a pattern resembling a checkerboard due to dark-edged scales.
+Clark's anemonefish	Oval, stocky body; dark brown/black with two or three white or yellowish vertical bars.
+Clearfin lionfish	Reddish-brown with numerous vertical stripes; distinguished by clear/white membranes on pectoral fins.
+Clown triggerfish	Oval, flattened body; black upper body and white underside with large black spots on the belly.
+Commerson's frogfish	Globular, thick body, often camouflaged; bumpy skin; possesses a lure (esca/illicium) on its head.
+Coral catshark	Slender, elongated body; brown with dark saddle-like markings and numerous small white spots.
+Coral hind	Deep, robust body; reddish-orange covered in many small bright blue spots.
+Crocodile snake eel	Very long, cylindrical, snake-like body; yellowish-brown with dark bands and spots.
+Dogtooth tuna	Sleek, torpedo-shaped body; dark metallic blue back; large, powerful jaws with sharp, conical teeth.
+Eastern triangle butterflyfish	Disc-shaped body, white with black vertical lines; distinct black triangular patch covering the snout/eyes.
+Eightband butterflyfish	Deep, compressed body; white to yellow with eight distinct black vertical bands.
+Emperor angelfish	Large, robust body; striking pattern of yellow and blue horizontal stripes (Adult).
+False stonefish	Camouflaged, stout body covered in fleshy tassels and warts; often mimics rock or algae.
+Fimbriated moray	Eel-like body; mottled brown and yellow/green; fringed (fimbriated) nostril flaps.
+Giant moray	Largest moray eel; thick, elongated, snake-like body; mottled brown/green/black; large mouth.
+Giant trevally	Very large, deep, powerful body; silvery-grey, with a blunt head profile and broad scutes on the tail base.
+Great barracuda	Long, cylindrical, silver body with black vertical bars when young; large, powerful jaws with canine teeth.
+Green humphead parrotfish	Massive, oblong body; adult males are blue/green with a prominent forehead hump.
+Greyface moray eel	Eel-like body; brown with fine black speckles; distinctive pale grey/white head region.
+Halfmoon triggerfish	Oval, compressed body; light brown/grey; named for the crescent or halfmoon shape on its tail fin.
+Honeycomb grouper	Robust, oval body; pale colour with a dense pattern of dark six-sided honeycomb shapes.
+Humpback grouper	Large, robust body; identifiable by the pronounced hump on the forehead in adults; dark brown/mottled.
+Humphead wrasse	Massive, elongated body; characterized by the large, bulbous hump on the forehead of mature individuals.
+Humpnose unicorn	Elongated body; short, bony 'horn' protruding from the forehead; blue/grey colour.
+Indian Ocean oriental sweetlips	Deep body, thick fleshy lips; white/grey with numerous dark spots and lines on the body and fins.
+Indian mackerel	Slender, streamlined, silvery body; recognized by the two rows of small finlets behind the dorsal and anal fins.
+Indian vagabond butterflyfish	Disc-shaped body; yellow with chevron-like dark lines pointing toward the tail.
+Kuhl's maskray	Flat, smooth, disc-shaped body (ray); brown/grey with small pale/white spots and dark-ringed blue spots on the tail.
+Laced moray	Eel-like body; covered in an intricate network of lacy dark lines on a lighter background.
+Latticed butterflyfish	Deep, compressed body; white/yellow with a fine, crisscross (latticed) pattern of dark lines.
+Leopard shark	Slender shark; pale grey with distinct dark saddle-like bars and spots resembling a leopard pattern.
+Little dragonfish	Small, cryptic fish; elongated body covered in bony plates and filaments; often bright red or purple.
+Manta ray	Extremely large, diamond-shaped flattened body (ray); large pectoral fins that look like wings; terminal mouth.
+Map puffer	Large, inflatable body; patterned with intricate, dark, map-like lines on a light background.
+Moorish idol	Highly compressed, disc-shaped body; striking pattern of vertical black, yellow, and white bands; long, trailing dorsal filament.
+Ocellaris clownfish	Oval, stocky body; orange with three white vertical bars edged in black (like a black outline).
+Orange-lined triggerfish	Oval, deep body; dark grey/black with vivid orange lines or stripes on the face and body.
+Ornate ghost pipefish	Slender, highly cryptic body; elongated snout; often adorned with leaf-like filaments for camouflage.
+Painted frogfish	Globular, thick body; highly variable colour (white, yellow, red); covered in numerous spots and stripes (painted appearance).
+Palette surgeonfish	Deep, compressed body; brilliant blue with a black pattern resembling a painter's palette.
+Pennant coralfish	Deep, compressed body; white with black bands; long, streamer-like dorsal filament (pennant).
+Pickhandle barracuda	Slender, elongated, silvery body; fewer and less prominent markings than Great Barracuda.
+Pink skunk clownfish	Pinkish-orange body with a single narrow white stripe along the dorsal ridge (back/skunk-like stripe).
+Potato cod	Very large, robust grouper; dark brown/grey with large, scattered black spots (resembling potatoes).
+Powderblue surgeonfish	Oval, compressed body; striking powder-blue coloration with a black mask and a yellow dorsal fin.
+Red fire goby	Small, slender body; anterior part is white/yellow, posterior part and tail are vibrant red.
+Red lionfish	Red/brown vertical stripes; characterized by its long, venomous, fan-like pectoral fins.
+Redtail butterflyfish	Disc-shaped body; yellow with chevron lines; distinct bright red or orange tail fin.
+Redtoothed triggerfish	Oval, compressed body; deep purple/blue/green with a conical projection on the forehead; small red teeth.
+Ribbon eel	Extremely thin, eel-like body; blue/black/yellow; enlarged anterior nostrils give it a ribbon-like appearance.
+Royal angelfish	Deep, compressed body; brilliant yellow/orange with dark-edged blue vertical stripes.
+Schooling bannerfish	Deep, triangular body; white with three broad black vertical bands; very long, streaming white dorsal fin.
+Scrawled butterflyfish	Disc-shaped body; white/yellow with fine, dark wavy, horizontal lines (scrawls).
+Scrawled filefish	Deep, compressed body; dull colour with fine dark scrawling lines; elongated snout; retractable dorsal spine.
+Shovelnose guitarfish	Shark-like ray; large, flat head with a long, pointed snout (resembling a shovel).
+Spot-fin porcupinefish	Large, globular, inflatable body; pale colour with scattered small black spots and movable spines.
+Spotted eagle ray	Large, flattened, diamond-shaped body (ray); dark back with numerous small white/pale spots.
+Spotted garden eel	Very thin, elongated body; white with small black spots; usually seen swaying vertically out of the sand.
+Stellate puffer	Large, globe-shaped, inflatable body; covered in small, star-like white spots on a dark background.
+Streaked spinefoot	Oval, compressed body; often mottled brown/green; covered in thin, wavy, horizontal lines (streaks).
+Tassled scorpionfish	Cryptic, heavy body; covered in numerous fleshy appendages/tassels for camouflage.
+Teira batfish	Large, disc-shaped body; silver with dark vertical bands; high dorsal and anal fins (bat-like).
+Titan triggerfish	Large, robust, oval body; grey/green with dark markings; massive mouth and thick lips.
+Tomato clownfish	Oval, stocky body; bright red/orange with a single white vertical bar behind the eye.
+Trumpetfish	Extremely long, slender, pipe-like body; long, tube-like snout with a small mouth at the tip.
+Whale shark	Largest fish; massive, wide body; dark grey with distinctive white spots and pale horizontal stripes.
+White-spotted boxfish	Box-shaped, rigid, bony body; dark colour with scattered small white/pale spots.
+White-spotted puffer	Oval, inflatable body; dark colour covered in small, dense white spots.
+Whitetip reef shark	Slender, short shark; grey/brown body with conspicuous white tips on the first dorsal and caudal fins.
+Yellow boxfish	Box-shaped, rigid, bony body; bright yellow with dark spots (juvenile) or blue/grey with yellow trim (adult).
+Yellow longnose butterflyfish	Compressed body; vibrant yellow with an extremely long, tubular snout.
+Yellowback fusilier	Streamlined, elongated body; blue/grey with a bright yellow patch/stripe running along the back.
+Yellowmargin triggerfish	Oval, robust body; dark body with a bright yellow or orange margin on the caudal (tail) fin.
+Yellowspotted trevally	Deep, compressed, silvery body; characterized by numerous small yellow/golden spots across the flanks.
+Yellowtail barracuda	Long, slender, silvery body; distinguished by a yellow or yellowish tail fin.
+Zebra shark	Long, cylindrical body; juveniles have dark bands (zebra stripes), adults have dark spots (leopard spots) on a light background.
+Zebra turkeyfish	Striped with alternating black and white bands; long, venomous dorsal and pectoral fin spines.
+"""
 
 # --- 1. Load Data from CSV (Local File Reading) ---
 
@@ -87,20 +180,25 @@ def load_csv_data(file_path: str) -> Dict[str, Dict[str, str]]:
 
 # --- 2. System Prompts สำหรับ LLM (แบ่งเป็น 2 รอบ) ---
 
-# SYSTEM PROMPT FOR PASS 1: Visual Candidate Generation (Unchanged)
+# SYSTEM PROMPT FOR PASS 1: Visual Candidate Generation (FINAL REVISION: INCLUDING BASE DESCRIPTION)
 SYSTEM_CONTENT_PASS1 = f"""
-You are an expert Ichthyologist and AI assistant. Your task is to analyze the image and quickly identify up to 10 potential candidate species from the allowed list. Produce ONLY valid JSON (no markdown fences, no commentary).
+You are an expert Ichthyologist and AI assistant. Your task is to analyze the image and quickly identify exactly 10 potential candidate species from the allowed list. Produce ONLY valid JSON (no markdown fences, no commentary).
 
 Allowed species list (exact English names): {', '.join(ALLOWED_FISH_SPECIES)}
 
+--- BASE PHYSICAL DESCRIPTIONS FOR REFERENCE ---
+{FISH_BASE_DESCRIPTION.strip()}
+--- END REFERENCE DESCRIPTIONS ---
+
 Your core task:
-- Visually analyze the fish in the image (shape, pattern, color).
-- Compare these features against your knowledge to determine the top 10 closest species.
-- **IMPORTANT:** Set 'fish_details' to an empty dictionary, {{}}, as the detailed information will be added and validated in the next step.
+1. Visually analyze the fish in the image (shape, pattern, color).
+2. **CRITICAL:** Compare the visual features in the image against the **BASE PHYSICAL DESCRIPTIONS** provided above to determine the top 10 closest species. The description must align with the visual features seen.
+3. **CRITICAL NOTE (Color/Pattern Variation):** Recognize that marine animals often exhibit **significant variations in color, pattern, and minor morphological features** based on age, sex, mood, and environment. Do not eliminate a candidate based solely on color hue or intensity differences if the fundamental spot pattern and body shape generally match the description.
+4. **IMPORTANT:** Set 'fish_details' to an empty dictionary, {{}}, as the detailed information will be added and validated in the next step (Pass 2).
 
 Multi-candidate output specification:
 1. If a fish is present and plausibly belongs to the allowed list, return up to 10 candidate species sorted by descending confidence score.
-2. Each candidate must include: english_name, scientific_name, order_name, score (float 0.0-1.0), and score_reason (briefly explain the visual match).
+2. Each candidate must include: english_name, scientific_name, order_name, score (float 0.0-1.0), and score_reason (briefly explain the visual match and **how it aligns with the provided BASE DESCRIPTION**).
 3. If no allowed species match OR if all confidence scores are below 0.4: Set image_contains_fish = false, top_candidates = [], fish_details = {{}}.
 
 Schema (must be strictly followed):
@@ -383,6 +481,9 @@ def run_single_identification(image_path: str):
 if __name__ == "__main__":
     # --- DEFINE THE IMAGE YOU WANT TO PROCESS HERE ---
     # Update this path to point to your single image file.
-    SINGLE_IMAGE_PATH = "whale-shark.jpg" 
+    # SINGLE_IMAGE_PATH = "./seed-fish-image/fish_images/Argus-grouper/argus-grouper-002.png" 
+    SINGLE_IMAGE_PATH = "./seed-fish-image/fish_images/Bigeye-snapper/bigeye-snapper-002.png" 
+    # SINGLE_IMAGE_PATH = "./seed-fish-image/fish_images/Bigeye-trevally/bigeye-trevally-002.png" 
+    # SINGLE_IMAGE_PATH = "./seed-fish-image/fish_images/Bigeye-trevally/bigeye-trevally-001.png" 
     
     run_single_identification(SINGLE_IMAGE_PATH)
