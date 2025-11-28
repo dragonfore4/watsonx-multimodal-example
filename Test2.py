@@ -48,7 +48,7 @@ ALLOWED_FISH_SPECIES = [
     "Indian mackerel", "Trumpetfish", "Ornate ghost pipefish"
 ]
 
-# **--- Base Description for LLM (Inserted Here) ---**
+# **--- Base Description for LLM ---**
 FISH_BASE_DESCRIPTION = """
 Argus grouper Large, robust body, reddish-brown to golden, covered in numerous iridescent blue spots with darker borders.
 Bigeye snapper  Pinkish-red body, large eyes, forked tail, deep body with a steep head profile.
@@ -141,7 +141,7 @@ Yellowtail barracuda  Long, slender, silvery body; distinguished by a yellow or 
 Zebra shark Long, cylindrical body; juveniles have dark bands (zebra stripes), adults have dark spots (leopard spots) on a light background.
 Zebra turkeyfish  Striped with alternating black and white bands; long, venomous dorsal and pectoral fin spines.
 """
-# Clean string programmatically just in case
+# Clean string programmatically
 FISH_BASE_DESCRIPTION = FISH_BASE_DESCRIPTION.replace('\xa0', ' ')
 
 # --- 1. Load Data from CSV (Local File Reading) ---
@@ -178,11 +178,10 @@ def load_csv_data(file_path: str) -> Dict[str, Dict[str, str]]:
         return {}
 
 
-# --- 2. System Prompts for LLM ---
+# --- 2. System Prompts for LLM (Single Pass) ---
 
-# SYSTEM PROMPT FOR PASS 1
-SYSTEM_CONTENT_PASS1 = f"""
-You are an expert Ichthyologist and AI assistant. Your task is to analyze the image and quickly identify exactly 10 potential candidate species from the allowed list. Produce ONLY valid JSON (no markdown fences, no commentary).
+SYSTEM_CONTENT_SINGLE = f"""
+You are an expert Ichthyologist and AI assistant. Your task is to analyze the image and identify exactly 5 potential candidate species from the allowed list. 
 
 Allowed species list (exact English names): {', '.join(ALLOWED_FISH_SPECIES)}
 
@@ -190,96 +189,27 @@ Allowed species list (exact English names): {', '.join(ALLOWED_FISH_SPECIES)}
 {FISH_BASE_DESCRIPTION.strip()}
 --- END REFERENCE DESCRIPTIONS ---
 
-Your core task:
+Your task:
 1. Visually analyze the fish in the image (shape, pattern, color).
-2. **CRITICAL:** Compare the visual features in the image against the **BASE PHYSICAL DESCRIPTIONS** provided above to determine the top 10 closest species. The description must align with the visual features seen.
-3. **CRITICAL NOTE (Color/Pattern Variation):** Recognize that marine animals, including all types of fish, rays, and sharks, often exhibit **significant variations in color, pattern, and minor morphological features** based on age, sex, mood, and environment. Do not eliminate a candidate based solely on color hue or intensity differences if the fundamental spot pattern and body shape generally match the description.
-4. **IMPORTANT:** Set 'fish_details' to an empty dictionary, {{}}, as the detailed information will be added and validated in the next step (Pass 2).
+2. Compare the visual features against the **BASE PHYSICAL DESCRIPTIONS** provided.
+3. Select the **Top 5** most likely species.
+4. **IMPORTANT:** Recognize that marine animals vary in color/pattern. Focus on fundamental morphological features.
 
-Multi-candidate output specification:
-1. If a fish is present and plausibly belongs to the allowed list, return up to 10 candidate species sorted by descending confidence score.
-2. Each candidate must include: english_name, scientific_name, order_name, score (float 0.0-1.0), and score_reason (briefly explain the visual match and how it aligns with the provided BASE DESCRIPTION).
-3. If no allowed species match OR if all confidence scores are below 0.4: Set image_contains_fish = false, top_candidates = [], fish_details = {{}}.
+Output Requirements:
+Produce ONLY valid JSON (no markdown fences). The 'top_candidates' list must contain exactly 5 entries sorted by confidence.
 
-Schema (must be strictly followed):
+Schema:
 {{
     "image_contains_fish": <true|false>,
     "top_candidates": [
         {{
-            "english_name": <string>,
-            "scientific_name": <string>,
-            "order_name": <string>,
-            "score": <float>,
-            "score_reason": <string>
+            "english_name": <string, must be from allowed list>,
+            "score": <float, 0.0-1.0>,
+            "score_reason": <string, brief explanation of visual match>
         }}
-    ],
-    "fish_details": {{}}
+    ]
 }}
 """
-
-# SYSTEM PROMPT GENERATOR FOR PASS 2
-def generate_system_content_pass2(top_candidates: List[Dict[str, Any]], fish_details_ref: Dict[str, Dict[str, str]]) -> Tuple[str, str]:
-    """Generates the system prompt for the second LLM call, including image data and CSV details."""
-    
-    # 1. Prepare the CSV data section for the prompt (Top 10 Candidates)
-    ref_list = []
-    
-    for i, candidate in enumerate(top_candidates[:10]):
-        name = candidate['english_name']
-        data = fish_details_ref.get(name, {})
-        if data:
-            ref_list.append(f"--- CANDIDATE {i+1}: {name} (Score from Pass 1: {candidate['score']:.2f}) ---")
-            ref_list.append(f"General Description: {data.get('general_description', 'N/A')}")
-            ref_list.append(f"Physical Description: {data.get('physical_description', 'N/A')}")
-        else:
-            ref_list.append(f"--- CANDIDATE {i+1}: {name} (Score from Pass 1: {candidate['score']:.2f}) ---")
-            ref_list.append(f"General Description: DATA NOT FOUND IN CSV")
-            ref_list.append(f"Physical Description: DATA NOT FOUND IN CSV")
-            
-    reference_data_str = "\n".join(ref_list)
-    
-    # 2. Define the new system prompt
-    system_content_pass2 = f"""
-You are an expert Ichthyologist and AI assistant. Your task is to perform the final, definitive analysis of the fish in the image using both visual evidence and provided reference text from the CSV. Produce ONLY valid JSON.
-
---- REFERENCE DATA FROM CSV (All 10 Candidates) ---
-{reference_data_str}
---- END REFERENCE DATA ---
-
---- INSTRUCTIONS ---
-1. Re-analyze the original image and compare it against the {len(top_candidates[:10])} candidates listed in the REFERENCE DATA.
-2. **CRITICAL:** Compare the fish's appearance in the image against the 'General Description' and 'Physical Description' provided in the REFERENCE DATA.
-3. Based on this rigorous comparison, **adjust the confidence scores (0.0 to 1.0) and update the 'score_reason' for all candidates.**
-4. **FINAL STEP:** Output the complete JSON schema. The 'top_candidates' list **MUST contain the top 5 highest-scoring candidates** (five entries) sorted by score. The 'fish_details' section should contain the full details of the **single highest-scoring candidate (Rank 1)**.
-
-Final JSON structure:
-- 'top_candidates': Must contain the **top 5 highest-scoring candidates** from the validation process.
-- 'fish_details': Must contain the full details (english_name, scientific_name, order_name, physical_description, habitat) of the **Rank 1 candidate**.
-
-Schema (must be strictly followed):
-{{
-    "image_contains_fish": <true|false>,
-    "top_candidates": [
-        {{
-            "english_name": <string>,
-            "scientific_name": <string>,
-            "order_name": <string>,
-            "score": <float>,
-            "score_reason": <string>
-        }}
-    ],
-    "fish_details": {{
-        "english_name": <string>,
-        "scientific_name": <string>,
-        "order_name": <string>,
-        "physical_description": <string>,
-        "habitat": <string>
-    }}
-}}
-"""
-    user_message_pass2 = "Perform the final comparison using the image and the provided CSV Reference Data. Output the complete JSON with the top 5 best matches in 'top_candidates' and full details for the Rank 1 match in 'fish_details'."
-    
-    return system_content_pass2, user_message_pass2
 
 # --- Functions for IBM Watsonx AI Access ---
 
@@ -310,7 +240,7 @@ def get_access_token() -> Optional[str]:
         return None
 
 def send_ai_request(access_token: str, pic_string: str, system_content: str, user_message: str) -> Optional[Dict[str, Any]]:
-    """Sends the image and prompt to the AI model for inference, using flexible system/user content."""
+    """Sends the image and prompt to the AI model for inference."""
     if not chat_url or not project_id:
         print("Error: IBM_WATSONX_AI_INFERENCE_URL or PROJECT_ID not set.")
         return None
@@ -338,7 +268,7 @@ def send_ai_request(access_token: str, pic_string: str, system_content: str, use
         "model_id": MODEL_ID,
         "decoding_method": "greedy",
         "repetition_penalty": 1.1,
-        "max_tokens": 10000
+        "max_tokens": 4096
     }
 
     headers = {
@@ -363,7 +293,6 @@ def send_ai_request(access_token: str, pic_string: str, system_content: str, use
                 else:
                     clean_json_str = ai_response.replace("```json", "").replace("```", "").strip()
 
-                # CLEANING THE RESPONSE FROM NON-BREAKING SPACES
                 clean_json_str = clean_json_str.replace('\xa0', ' ')
 
                 try:
@@ -386,15 +315,15 @@ def send_ai_request(access_token: str, pic_string: str, system_content: str, use
         return None
 
 
-# --- Main Logic for Single Identification ---
+# --- Main Logic for Single Identification (Single Pass) ---
 
 def run_single_identification(image_path: str):
     """
-    Processes a single image in two steps (Pass 1: Visual, Pass 2: Validation).
+    Processes a single image using 1 LLM call + Local CSV lookup.
     """
     global GLOBAL_FISH_DETAILS
     
-    print(f"🐟 Starting Two-Pass analysis for: {image_path}")
+    print(f"🐟 Starting Single-Pass analysis for: {image_path}")
 
     # 0. Initial Setup & Token
     if not all([watsonx_api_key, project_id, ibm_cloud_iam_url, chat_url]):
@@ -412,8 +341,6 @@ def run_single_identification(image_path: str):
         if not GLOBAL_FISH_DETAILS:
             print("🛑 Cannot proceed without CSV data.")
             return
-    print(f"✅ CSV data loaded successfully ({len(GLOBAL_FISH_DETAILS)} species).")
-
 
     # 0.2 Check and encode the image file
     picture_path = Path(image_path)
@@ -430,55 +357,46 @@ def run_single_identification(image_path: str):
         return
 
     # -------------------------------------------------------------------
-    # --- PASS 1: Get Initial Candidates (Visual Guess + Base Descriptions) ---
+    # --- PASS 1: Get 5 Candidates (Visual Analysis) ---
     # -------------------------------------------------------------------
-    print("\n--- PASS 1: Visual Candidate Generation (Enhanced with Base Descriptions) ---")
-    ai_result_pass1 = send_ai_request(access_token, pic_base64, SYSTEM_CONTENT_PASS1, "Return ONLY the JSON per schema.")
+    print("\n--- SINGLE PASS: Visual Candidate Generation (Top 5) ---")
+    ai_result = send_ai_request(access_token, pic_base64, SYSTEM_CONTENT_SINGLE, "Identify the fish. Return JSON with Top 5 candidates.")
     
-    if not ai_result_pass1 or not ai_result_pass1.get('top_candidates'):
-        print("❌ Pass 1 failed or no candidates found. Stopping.")
+    if not ai_result or not ai_result.get('top_candidates'):
+        print("❌ AI Analysis failed or no candidates found. Stopping.")
         return
 
-    top_candidates = ai_result_pass1['top_candidates']
-    print(f"✅ Pass 1 successful. Found {len(top_candidates)} candidates.")
-    print("Top Candidates from Pass 1:\n" + json.dumps(top_candidates, indent=4, ensure_ascii=False)) 
+    top_candidates = ai_result['top_candidates']
     
     # -------------------------------------------------------------------
-    # --- PASS 2: Text-based Validation and Final Generation ---
+    # --- POST-PROCESSING: Local Detail Lookup ---
     # -------------------------------------------------------------------
-    print("\n--- PASS 2: Rigorous Comparison (Image + CSV Data) ---")
+    # We take the Rank 1 candidate and fill in details from the CSV
+    best_candidate = top_candidates[0]
+    best_name = best_candidate['english_name']
     
-    system_content_pass2, user_message_pass2 = generate_system_content_pass2(
-        top_candidates, 
-        GLOBAL_FISH_DETAILS
-    )
-
-    ai_result_final = send_ai_request(access_token, pic_base64, system_content_pass2, user_message_pass2)
-    # print("Testtttttttttt: ", ai_result_final)
-
-    # 3. Print the final combined result
-    print("\n--- Final Combined Identification Result ---")
-    if ai_result_final:
-        print(json.dumps(ai_result_final, indent=4, ensure_ascii=False))
-        
-        if ai_result_final.get('top_candidates') and ai_result_final.get('fish_details'):
-            top_cand_name = ai_result_final['fish_details']['english_name']
-            print("\nSummary (Validated):")
-            print(f"Rank 1 Candidate (Validated): **{top_cand_name}**")
-            print(f"Top 5 Candidates in Pass 2: {[c['english_name'] for c in ai_result_final['top_candidates']]}")
-        
-    else:
-        print("Failed to get a valid JSON response from the AI in Pass 2.")
+    csv_details = GLOBAL_FISH_DETAILS.get(best_name, {})
     
-    print("---------------------------------")
+    # Construct final object
+    final_output = {
+        "image_contains_fish": ai_result.get('image_contains_fish', True),
+        "top_candidates": top_candidates,
+        "fish_details": csv_details if csv_details else {"english_name": best_name, "note": "Details not found in CSV"}
+    }
+    
+    print("\n--- Final Identification Result (Single LLM Call) ---")
+    print(json.dumps(final_output, indent=4, ensure_ascii=False))
+    
+    if final_output.get('fish_details'):
+         print(f"\nRank 1 Candidate: **{best_name}** (Score: {best_candidate.get('score')})")
+         if 'physical_description' in final_output['fish_details']:
+             print(f"Description (from CSV): {final_output['fish_details']['physical_description'][:100]}...")
 
 
-# --- Main Logic for Batch Processing ---
+# --- Main Logic for Batch Processing (Single Pass) ---
 
 def get_first_image_in_species_dirs(root_dir: str = ROOT_DIR, limit: int = None) -> List[Tuple[str, str]]:
-    """
-    Find the first image file in each species directory.
-    """
+    """Find the first image file in each species directory."""
     exts = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
     root = Path(root_dir)
     if not root.exists() or not root.is_dir():
@@ -505,27 +423,21 @@ def get_first_image_in_species_dirs(root_dir: str = ROOT_DIR, limit: int = None)
 
 
 def run_batch_identification():
-    """Batch process fish images."""
+    """Batch process fish images (Single Pass)."""
     global GLOBAL_FISH_DETAILS
 
-    # 0. Initial Setup
     if not all([watsonx_api_key, project_id, ibm_cloud_iam_url, chat_url]):
         print("Error: Missing environment variables.")
         return
 
     access_token = get_access_token()
     if not access_token:
-        print("Error: Could not retrieve Access Token. Stopping.")
+        print("Error: Could not retrieve Access Token.")
         return
 
-    # 0.1 Load CSV Data
-    print(f"✅ Loading fish details from {CSV_FILE_NAME}...")
     GLOBAL_FISH_DETAILS = load_csv_data(CSV_FILE_NAME)
     if not GLOBAL_FISH_DETAILS:
-        print("🛑 Cannot proceed without CSV data.")
         return
-    print(f"✅ CSV data loaded successfully ({len(GLOBAL_FISH_DETAILS)} species).")
-
 
     # 1. Collect images
     FISH_LIMIT =  91
@@ -534,27 +446,26 @@ def run_batch_identification():
         return
 
     # 2. Prepare CSV Output
-    csv_output_file_name = f"fish_identification_validated_results_top{FISH_LIMIT}.csv"
+    csv_output_file_name = f"fish_identification_single_pass_top{FISH_LIMIT}.csv"
     csv_header = [
         "Expected Species (Folder)",
         "Image Path",
         "AI Result: image_contains_fish",
-        "AI Result: Rank 1 Candidate (Validated)", 
-        "AI Result: Rank 1 Score (Validated)", 
-        "Expected in Pass 1 (Top 10)", 
-        "Expected in Pass 2 (Top 5)", 
-        "Validated Score Reason (from Pass 2)",
+        "AI Result: Rank 1 Candidate", 
+        "AI Result: Rank 1 Score", 
+        "Rank 1 Correct?",
+        "Expected in Top 5?",
         "AI Result: Top 5 Candidates (Names)"
     ]
 
-    print(f"\n--- Starting Batch Analysis for {len(fish_files_to_process)} species (2-Pass Validation) ---")
+    print(f"\n--- Starting Batch Analysis for {len(fish_files_to_process)} species (Single Pass) ---")
 
     with open(csv_output_file_name, 'w', newline='', encoding='utf-8') as csvfile:
         writer = csv.writer(csvfile)
         writer.writerow(csv_header)
         
         for expected_species, picture_path in fish_files_to_process:
-            print(f"\n-> Analyzing: {expected_species} ({Path(picture_path).name})")
+            print(f"\n-> Analyzing: {expected_species}")
             
             expected_species_clean = expected_species.replace('-', ' ').lower()
             
@@ -562,85 +473,51 @@ def run_batch_identification():
                 with open(picture_path, "rb") as pic_file:
                     pic_base64 = base64.b64encode(pic_file.read()).decode("utf-8")
             except FileNotFoundError:
-                print(f"   Error: File '{picture_path}' not found.")
-                writer.writerow([expected_species, picture_path, "ERROR", "File Not Found", "0.0", "FALSE", "FALSE", "File Not Found", "N/A"])
+                writer.writerow([expected_species, picture_path, "ERROR", "File Not Found", "0.0", "FALSE", "FALSE", "N/A"])
                 continue
             
-            # --- PASS 1 ---
-            ai_result_pass1 = send_ai_request(access_token, pic_base64, SYSTEM_CONTENT_PASS1, "Return ONLY the JSON per schema.")
+            # --- SINGLE PASS AI CALL ---
+            ai_result = send_ai_request(access_token, pic_base64, SYSTEM_CONTENT_SINGLE, "Identify the fish. Return JSON with Top 5 candidates.")
             
-            if not ai_result_pass1 or not ai_result_pass1.get('top_candidates'):
-                print("   ❌ Pass 1 failed or no candidates found.")
-                writer.writerow([expected_species, picture_path, "FALSE", "N/A", "0.0", "FALSE", "FALSE", "Pass 1 Failed/No Candidates", "N/A"])
-                continue
-            
-            top_candidates = ai_result_pass1['top_candidates']
-            
-            # Logic 1: Check Pass 1
-            top_candidate_names_pass1 = [c['english_name'].lower() for c in top_candidates] 
-            expected_in_pass1_top10 = "TRUE" if expected_species_clean in top_candidate_names_pass1 else "FALSE"
-            
-            # --- PASS 2 ---
-            system_content_pass2, user_message_pass2 = generate_system_content_pass2(
-                top_candidates, 
-                GLOBAL_FISH_DETAILS
-            )
-            final_result = send_ai_request(access_token, pic_base64, system_content_pass2, user_message_pass2)
-            # print("test:", json.dumps(final_result,indent=4))
-            print("   -> Pass 2 completed.")
-            
-            # Process Result
-            top_candidate_name = 'N/A'
-            top_candidate_score = 0.0
-            match_found_top1 = "FALSE"
-            validated_reason = "Pass 2 Failed"
-            image_contains_fish = False
-            top5_candidates_str = "N/A"
-            expected_in_pass2_top5 = "FALSE"
+            # Defaults
+            rank1_name = "N/A"
+            rank1_score = 0.0
+            contains_fish = "FALSE"
+            rank1_correct = "FALSE"
+            in_top_5 = "FALSE"
+            top5_str = "N/A"
 
-            if final_result and final_result.get('top_candidates') and final_result.get('fish_details'):
+            if ai_result and ai_result.get('top_candidates'):
+                contains_fish = str(ai_result.get('image_contains_fish', True)).upper()
+                candidates = ai_result['top_candidates']
                 
-                final_candidates_list = final_result['top_candidates']
-                if final_candidates_list and len(final_candidates_list) >= 1:
+                if len(candidates) > 0:
+                    rank1_name = candidates[0]['english_name']
+                    rank1_score = candidates[0]['score']
                     
-                    rank1_candidate = final_candidates_list[0]
+                    # Check Rank 1 Accuracy
+                    if rank1_name.lower() == expected_species_clean:
+                        rank1_correct = "TRUE"
                     
-                    top_candidate_name = rank1_candidate.get('english_name', 'N/A')
-                    top_candidate_score = rank1_candidate.get('score', 0.0)
-                    validated_reason = rank1_candidate.get('score_reason', 'No reason provided')
-                    image_contains_fish = final_result.get('image_contains_fish', True)
-
-                    top5_names = [c['english_name'] for c in final_candidates_list]
-                    top5_candidates_str = "; ".join(top5_names)
+                    # Check Top 5 Accuracy
+                    all_names = [c['english_name'].lower() for c in candidates]
+                    if expected_species_clean in all_names:
+                        in_top_5 = "TRUE"
                     
-                    # Check Pass 2 Rank 1
-                    if top_candidate_name.lower() == expected_species_clean:
-                        match_found_top1 = "TRUE"
+                    top5_str = "; ".join([c['english_name'] for c in candidates])
 
-                    # Logic 2: Check Pass 2 Top 5
-                    top_candidate_names_pass2 = [c['english_name'].lower() for c in final_candidates_list] 
-                    if expected_species_clean in top_candidate_names_pass2:
-                        expected_in_pass2_top5 = "TRUE"
-                
-                print(f"   -> AI Final Rank 1: {top_candidate_name} (Score: {top_candidate_score:.4f})")
-                print(f"   -> Expected in Pass 1 (Top 10): {'✅ TRUE' if expected_in_pass1_top10 == 'TRUE' else '❌ FALSE'}")
-                print(f"   -> Expected in Pass 2 (Top 5): {'✅ TRUE' if expected_in_pass2_top5 == 'TRUE' else '❌ FALSE'}")
-                print(f"   -> Expected in Rank 1 (Validated): {'✅ TRUE' if match_found_top1 == 'TRUE' else '❌ FALSE'}")
-
-            else:
-                print("   ❌ Pass 2 failed to return valid candidates list.")
+            print(f"   AI Prediction: {rank1_name} (Correct: {rank1_correct}), {top5_str}, {in_top_5}")
 
             # Save to CSV
             row_data = [
                 expected_species, 
                 picture_path,
-                image_contains_fish,
-                top_candidate_name,
-                f"{top_candidate_score:.4f}",
-                expected_in_pass1_top10, 
-                expected_in_pass2_top5,       
-                validated_reason,
-                top5_candidates_str
+                contains_fish,
+                rank1_name,
+                f"{rank1_score:.4f}",
+                rank1_correct,
+                in_top_5,
+                top5_str
             ]
             writer.writerow(row_data)
 
@@ -648,7 +525,9 @@ def run_batch_identification():
 
 
 if __name__ == "__main__":
-    print("--- RUNNING BATCH IDENTIFICATION (Top 20 Images) ---")
-    # run_batch_identification()
+    print("--- RUNNING FISH IDENTIFICATION ---")
+    # Uncomment to run batch:
+    run_batch_identification()
 
-    run_single_identification("./seed-fish-image/fish_images/White-spotted-puffer/white-spotted-puffer-001.png")
+    # Run single test
+    # run_single_identification("./seed-fish-image/fish_images/White-spotted-puffer/white-spotted-puffer-001.png")
